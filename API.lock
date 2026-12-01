@@ -62,6 +62,7 @@ field Inkproof.Scene.Column.hi : Inkproof.Scene.Column → Rat
 field Inkproof.Scene.Column.lo : Inkproof.Scene.Column → Rat
 constructor Inkproof.Scene.Column.mk : Rat → Rat → Rat → Inkproof.Scene.Column
 def Inkproof.Scene.Column.ofFloats : Float → Float → Float → Option Inkproof.Scene.Column
+theorem Inkproof.Scene.Column.ofFloats_eq : ∀ (x lo hi : Float), Inkproof.Scene.Column.ofFloats x lo hi = (Inkproof.Float.Float.toRat x).bind fun x' => (Inkproof.Float.Float.toRat lo).bind fun lo' => (Inkproof.Float.Float.toRat hi).bind fun hi' => Option.some { x := x', lo := lo', hi := hi' }
 def Inkproof.Scene.Column.scale : Rat → Inkproof.Scene.Column → Inkproof.Scene.Column
 theorem Inkproof.Scene.Column.scale_eq : ∀ (k : Rat) (c : Inkproof.Scene.Column), Inkproof.Scene.Column.scale k c = { x := k * c.x, lo := k * c.lo, hi := k * c.hi }
 field Inkproof.Scene.Column.x : Inkproof.Scene.Column → Rat
@@ -728,9 +729,14 @@ theorem Inkproof.Scene.overChannel_toNat : ∀ (sa da : Nat) (cs cd : UInt8), (I
 def Inkproof.Scene.packColumns : {β : Type v} → Inkproof.Scene.FloatProjection Nat β → Nat → (Nat → Option (β × β)) → FloatArray
 theorem Inkproof.Scene.packColumns_data : ∀ {β : Type v} (proj : Inkproof.Scene.FloatProjection Nat β) (n : Nat) (get : Nat → Option (β × β)), (Inkproof.Scene.packColumns proj n get).data.toList = List.flatMap (fun j => Inkproof.Scene.packedTriple proj j (get j)) (List.range n)
 def Inkproof.Scene.packedColumns : List Float → List (Option Inkproof.Scene.Column)
+theorem Inkproof.Scene.packedColumns_cons : ∀ (x lo hi : Float) (rest : List Float), Inkproof.Scene.packedColumns (x :: lo :: hi :: rest) = Inkproof.Scene.Column.ofFloats x lo hi :: Inkproof.Scene.packedColumns rest
 theorem Inkproof.Scene.packedColumns_packColumns : ∀ {β : Type v} (proj : Inkproof.Scene.FloatProjection Nat β) (n : Nat) (get : Nat → Option (β × β)), Inkproof.Float.Float.toRat (0.0 / 0.0) = Option.none → Inkproof.Scene.packedColumns (Inkproof.Scene.packColumns proj n get).data.toList = List.map (fun j => (get j).bind fun x => match x with | (lo, hi) => Inkproof.Scene.Column.ofFloats (proj.x j) (proj.y lo) (proj.y hi)) (List.range n)
+theorem Inkproof.Scene.packedColumns_short : ∀ (l : List Float), l.length < 3 → Inkproof.Scene.packedColumns l = []
 def Inkproof.Scene.packedItems : FloatArray → List (Inkproof.Scene.Item Inkproof.Scene.Column)
+theorem Inkproof.Scene.packedItems_eq : ∀ (data : FloatArray), Inkproof.Scene.packedItems data = Inkproof.Scene.envelopeItems Bool.true (Inkproof.Scene.packedColumns data.data.toList)
 def Inkproof.Scene.packedTriple : {β : Type v} → Inkproof.Scene.FloatProjection Nat β → Nat → Option (β × β) → List Float
+theorem Inkproof.Scene.packedTriple_none : ∀ {β : Type v} (proj : Inkproof.Scene.FloatProjection Nat β) (i : Nat), Inkproof.Scene.packedTriple proj i Option.none = [0.0 / 0.0, 0.0 / 0.0, 0.0 / 0.0]
+theorem Inkproof.Scene.packedTriple_some : ∀ {β : Type v} (proj : Inkproof.Scene.FloatProjection Nat β) (i : Nat) (lo hi : β), Inkproof.Scene.packedTriple proj i (Option.some (lo, hi)) = [proj.x i, proj.y lo, proj.y hi]
 def Inkproof.Scene.paintOver : (Inkproof.Scene.Command → Bool) → Inkproof.Scene.Pixel → Inkproof.Scene.Color → List Inkproof.Scene.Command → Inkproof.Scene.Color
 theorem Inkproof.Scene.paintOver_eq_foldl : ∀ (cov : Inkproof.Scene.Command → Bool) (px : Inkproof.Scene.Pixel) (bg : Inkproof.Scene.Color) (cmds : List Inkproof.Scene.Command), Inkproof.Scene.paintOver cov px bg cmds = List.foldl (fun acc c => (c.colorAt px).over acc) bg (List.filter cov cmds)
 theorem Inkproof.Scene.parallelogram_sub_tris : ∀ (a e f : Inkproof.Scene.Pt) (u v : Rat), 0 ≤ u → u ≤ 1 → 0 ≤ v → v ≤ 1 → have p := { x := a.x + u * e.x + v * f.x, y := a.y + u * e.y + v * f.y }; { a := a, b := { x := a.x + e.x, y := a.y + e.y }, c := { x := a.x + f.x, y := a.y + f.y } }.region p ∨ { a := { x := a.x + e.x + f.x, y := a.y + e.y + f.y }, b := { x := a.x + f.x, y := a.y + f.y }, c := { x := a.x + e.x, y := a.y + e.y } }.region p

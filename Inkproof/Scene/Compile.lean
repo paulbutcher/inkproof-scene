@@ -372,6 +372,12 @@ def packedTriple {β : Type v} (proj : FloatProjection Nat β) (i : Nat) :
   | some (lo, hi) => [proj.x i, proj.y lo, proj.y hi]
   | none => [0.0 / 0.0, 0.0 / 0.0, 0.0 / 0.0]
 
+theorem packedTriple_some {β : Type v} (proj : FloatProjection Nat β) (i : Nat) (lo hi : β) :
+    packedTriple proj i (some (lo, hi)) = [proj.x i, proj.y lo, proj.y hi] := rfl
+
+theorem packedTriple_none {β : Type v} (proj : FloatProjection Nat β) (i : Nat) :
+    packedTriple proj i none = [0.0 / 0.0, 0.0 / 0.0, 0.0 / 0.0] := rfl
+
 private def packFrom {β : Type v} (proj : FloatProjection Nat β) (get : Nat → Option (β × β)) :
     Nat → Nat → FloatArray → FloatArray
   | 0, _, d => d

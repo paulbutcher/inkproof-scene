@@ -166,10 +166,27 @@ def packedColumns : List Float → List (Option Column)
   | x :: lo :: hi :: rest => Column.ofFloats x lo hi :: packedColumns rest
   | _ => []
 
+theorem Column.ofFloats_eq (x lo hi : Float) :
+    Column.ofFloats x lo hi =
+      (Inkproof.Float.Float.toRat x).bind fun x' =>
+        (Inkproof.Float.Float.toRat lo).bind fun lo' =>
+          (Inkproof.Float.Float.toRat hi).bind fun hi' => some ⟨x', lo', hi'⟩ := by
+  simp [Column.ofFloats]
+
+theorem packedColumns_cons (x lo hi : Float) (rest : List Float) :
+    packedColumns (x :: lo :: hi :: rest) = Column.ofFloats x lo hi :: packedColumns rest := rfl
+
+theorem packedColumns_short (l : List Float) (h : l.length < 3) : packedColumns l = [] := by
+  match l, h with
+  | [], _ | [_], _ | [_, _], _ => rfl
+
 /-- The items of a packed envelope: its flat array of `(x, lo, hi)` triples read as columns, each
 absent column ending the strip. -/
 def packedItems (data : FloatArray) : List (Item Column) :=
   envelopeItems true (packedColumns data.data.toList)
+
+theorem packedItems_eq (data : FloatArray) :
+    packedItems data = envelopeItems true (packedColumns data.data.toList) := rfl
 
 instance : Repr FloatArray := ⟨fun a _ => repr a.data⟩
 
