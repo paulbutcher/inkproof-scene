@@ -338,40 +338,6 @@ def compileArea {α : Type u} {β : Type v} [LE α] (paint : Paint) (baseline : 
     (proj : Projection α β) (g : Segmented α β) (join : Join := .straight) : DisplayList :=
   #[⟨paint.layer, paint.color, .area (proj.y baseline) (Item.ofRuns (joinRuns join (proj.runs g)))⟩]
 
-/-- The items of an envelope over per-column extents, `none` being an absent column: the present
-columns, with one gap in place of each stretch of absent columns after a present one. The flag is
-whether the last item is a gap or there is none yet. -/
-def envelopeItems : Bool → List (Option Column) → List (Item Column)
-  | _, [] => []
-  | _, some c :: rest => .val c :: envelopeItems false rest
-  | true, none :: rest => envelopeItems true rest
-  | false, none :: rest => .gap :: envelopeItems true rest
-
-/-- The compiled form of `envelopeItems`: an accumulator loop. -/
-private def envelopeItemsAux : Bool → List (Item Column) → List (Option Column) → List (Item Column)
-  | _, acc, [] => acc.reverse
-  | _, acc, some c :: rest => envelopeItemsAux false (.val c :: acc) rest
-  | true, acc, none :: rest => envelopeItemsAux true acc rest
-  | false, acc, none :: rest => envelopeItemsAux true (.gap :: acc) rest
-
-private theorem envelopeItemsAux_eq (l : List (Option Column)) :
-    ∀ (b : Bool) (acc : List (Item Column)),
-      envelopeItemsAux b acc l = acc.reverse ++ envelopeItems b l := by
-  induction l with
-  | nil => intro b acc; simp [envelopeItemsAux, envelopeItems]
-  | cons o rest ih =>
-    intro b acc
-    cases o with
-    | some c => simp [envelopeItemsAux, envelopeItems, ih]
-    | none => cases b <;> simp [envelopeItemsAux, envelopeItems, ih]
-
-private def envelopeItemsLoop (b : Bool) (l : List (Option Column)) : List (Item Column) :=
-  envelopeItemsAux b [] l
-
-@[csimp] private theorem envelopeItems_eq_loop : @envelopeItems = @envelopeItemsLoop := by
-  funext b l
-  simp [envelopeItemsLoop, envelopeItemsAux_eq]
-
 /-- The projected columns of per-column extents, an absent column staying absent. Column `i` lies
 at `proj.x i`. -/
 def envelopeColumns {β : Type v} (proj : Projection Nat β) (cols : Array (Option (β × β))) :
@@ -394,6 +360,43 @@ def extentColumns {β : Type v} [LE β] [DecidableLE β] (cols : Array (Minimum 
 def compileEnvelopeOfExtents {β : Type v} [LE β] [DecidableLE β] (paint : Paint)
     (proj : Projection Nat β) (cols : Array (Minimum β × Maximum β)) : DisplayList :=
   compileEnvelope paint proj (extentColumns cols)
+
+/-- A projection into floats, for drawings whose coordinates are held as floats. -/
+structure FloatProjection (α : Type u) (β : Type v) where
+  x : α → Float
+  y : β → Float
+
+/-- The `(x, lo, hi)` triple of a column, all NaN when it is absent. -/
+def packedTriple {β : Type v} (proj : FloatProjection Nat β) (i : Nat) :
+    Option (β × β) → List Float
+  | some (lo, hi) => [proj.x i, proj.y lo, proj.y hi]
+  | none => [0.0 / 0.0, 0.0 / 0.0, 0.0 / 0.0]
+
+private def packFrom {β : Type v} (proj : FloatProjection Nat β) (get : Nat → Option (β × β)) :
+    Nat → Nat → FloatArray → FloatArray
+  | 0, _, d => d
+  | n + 1, i, d =>
+    packFrom proj get n (i + 1) (((packedTriple proj i (get i)).foldl FloatArray.push d))
+
+/-- The triples of columns `0` to `n - 1` as a flat array, column `i` at index `3 * i`. -/
+def packColumns {β : Type v} (proj : FloatProjection Nat β) (n : Nat) (get : Nat → Option (β × β)) :
+    FloatArray :=
+  packFrom proj get n 0 ⟨#[]⟩
+
+/-- An envelope chart held as a flat array of floats: the same as `compileEnvelope` for a projection
+whose values are the floats' exact values, without an object for each column. An absent column, or
+one whose projection is not finite, is not drawn, and the columns on either side of it are not
+joined. -/
+def compilePackedEnvelope {β : Type v} (paint : Paint) (proj : FloatProjection Nat β)
+    (cols : Array (Option (β × β))) : DisplayList :=
+  #[⟨paint.layer, paint.color, .packedEnvelope (packColumns proj cols.size fun i => cols[i]?.bind id)⟩]
+
+/-- `compilePackedEnvelope` straight from per-column extents. -/
+def compilePackedEnvelopeOfExtents {β : Type v} [LE β] [DecidableLE β] (paint : Paint)
+    (proj : FloatProjection Nat β) (cols : Array (Minimum β × Maximum β)) : DisplayList :=
+  #[⟨paint.layer, paint.color, .packedEnvelope
+    (packColumns proj cols.size fun i =>
+      cols[i]?.bind fun (mn, mx) => do pure (← mn.get, ← mx.get))⟩]
 
 /-- A bar chart's style: `width` is the bar width in the projection's units (pixels for a pixel projection), not in data units; `compileStackedBarsBy` sizes bars by their spacing instead. -/
 structure BarStyle where
@@ -839,6 +842,94 @@ theorem extentColumns_bounds {γ : Type w} {β : Type v} [LE β] [DecidableLE β
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hm)
   exact ⟨fun b hb => ((Minimum.fold_get_eq_some lo xs l).mp hl).2 x hx b hb,
     fun b hb => ((Maximum.fold_get_eq_some up xs h).mp hh).2 x hx b hb⟩
+
+private theorem foldl_push_data (l : List Float) (d : FloatArray) :
+    (l.foldl FloatArray.push d).data.toList = d.data.toList ++ l := by
+  induction l generalizing d with
+  | nil => simp
+  | cons a l ih => simp [ih, FloatArray.push]
+
+private theorem packFrom_data {β : Type v} (proj : FloatProjection Nat β)
+    (get : Nat → Option (β × β)) (n i : Nat) (d : FloatArray) :
+    (packFrom proj get n i d).data.toList =
+      d.data.toList ++ ((List.range' i n).flatMap fun j => packedTriple proj j (get j)) := by
+  induction n generalizing i d with
+  | zero => simp [packFrom]
+  | succ n ih =>
+    rw [packFrom, ih, foldl_push_data, List.range'_succ]
+    simp [List.append_assoc]
+
+/-- The array holds the triples of its columns in order. -/
+theorem packColumns_data {β : Type v} (proj : FloatProjection Nat β) (n : Nat)
+    (get : Nat → Option (β × β)) :
+    (packColumns proj n get).data.toList =
+      (List.range n).flatMap fun j => packedTriple proj j (get j) := by
+  simp [packColumns, packFrom_data, List.range_eq_range']
+
+private theorem packedColumns_flatMap {β : Type v} (proj : FloatProjection Nat β)
+    (get : Nat → Option (β × β))
+    (hnan : Inkproof.Float.Float.toRat (0.0 / 0.0) = none) (n i : Nat) :
+    packedColumns ((List.range' i n).flatMap fun j => packedTriple proj j (get j)) =
+      (List.range' i n).map fun j =>
+        (get j).bind fun (lo, hi) => Column.ofFloats (proj.x j) (proj.y lo) (proj.y hi) := by
+  induction n generalizing i with
+  | zero => simp [packedColumns]
+  | succ n ih =>
+    rw [List.range'_succ, List.flatMap_cons, List.map_cons, ← ih (i + 1)]
+    generalize List.flatMap (fun j => packedTriple proj j (get j)) (List.range' (i + 1) n) = rest
+    cases hg : get i with
+    | none => simp [packedTriple, packedColumns, hnan, Column.ofFloats]
+    | some c => obtain ⟨lo, hi⟩ := c; simp [packedTriple, packedColumns]
+
+/-- The columns of a packed envelope are those the projection gives, a column that is absent or
+not finite being absent. The proof needs that NaN has no exact value, which Lean's model of `Float`
+does not let it derive. -/
+theorem packedColumns_packColumns {β : Type v} (proj : FloatProjection Nat β) (n : Nat)
+    (get : Nat → Option (β × β)) (hnan : Inkproof.Float.Float.toRat (0.0 / 0.0) = none) :
+    packedColumns (packColumns proj n get).data.toList =
+      (List.range n).map fun j =>
+        (get j).bind fun (lo, hi) => Column.ofFloats (proj.x j) (proj.y lo) (proj.y hi) := by
+  rw [packColumns_data]
+  simpa [List.range_eq_range'] using packedColumns_flatMap proj get hnan n 0
+
+/-- `compilePackedEnvelope` draws the same columns, with the same gaps, as `compileEnvelope` for a
+projection whose values are the exact values of the floats. -/
+theorem compilePackedEnvelope_items {β : Type v} (paint : Paint) (fp : FloatProjection Nat β)
+    (rp : Projection Nat β) (hx : ∀ i, Inkproof.Float.Float.toRat (fp.x i) = some (rp.x i))
+    (hy : ∀ b, Inkproof.Float.Float.toRat (fp.y b) = some (rp.y b))
+    (hnan : Inkproof.Float.Float.toRat (0.0 / 0.0) = none) (cols : Array (Option (β × β))) :
+    ∃ d, compilePackedEnvelope paint fp cols = #[⟨paint.layer, paint.color, .packedEnvelope d⟩] ∧
+      packedItems d = envelopeItems true (envelopeColumns rp cols) := by
+  refine ⟨_, rfl, ?_⟩
+  unfold packedItems
+  rw [packedColumns_packColumns _ _ _ hnan]
+  congr 1
+  apply List.ext_getElem
+  · simp [envelopeColumns]
+  · intro j h1 h2
+    have hj : j < cols.size := by simpa using h1
+    simp only [List.getElem_map, List.getElem_range, envelopeColumns, List.getElem_mapIdx,
+      Array.getElem_toList]
+    have : cols[j]? = some cols[j] := by simp
+    rw [this]
+    cases cols[j] with
+    | none => simp
+    | some c => simp [Column.ofFloats, hx, hy]
+
+/-- Packing from extents is packing the columns `extentColumns` reads from them. -/
+theorem compilePackedEnvelopeOfExtents_eq {β : Type v} [LE β] [DecidableLE β] (paint : Paint)
+    (proj : FloatProjection Nat β) (cols : Array (Minimum β × Maximum β)) :
+    compilePackedEnvelopeOfExtents paint proj cols =
+      compilePackedEnvelope paint proj (extentColumns cols) := by
+  simp only [compilePackedEnvelopeOfExtents, compilePackedEnvelope, extentColumns,
+    Array.size_map, Array.getElem?_map]
+  have h : (fun (i : Nat) => cols[i]?.bind fun (x : Minimum β × Maximum β) => do
+        pure (← x.1.get, ← x.2.get)) =
+      fun (i : Nat) => (Option.map (fun (x : Minimum β × Maximum β) => do
+        pure (← x.1.get, ← x.2.get)) cols[i]?).bind id := by
+    funext i
+    cases cols[i]? <;> simp
+  rw [h]
 
 end Theorems
 

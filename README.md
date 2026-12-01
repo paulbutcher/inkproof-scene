@@ -8,6 +8,7 @@ The display list for Inkproof charts, the compilers that produce it, and a refer
 - Compile chart data into display-list commands through a projection from data to plane coordinates: `Projection`, `compileLine`, `compileArea`, `compileBars`, `compileScatter`, `compileScatterBy` (radius from the value), `compileIsolated`, `compileHeatmap`, `compileEnvelope`.
 - Draw a line, area or envelope with gaps where data is missing, so no stroke bridges an absent value: `Item`, `runsOf`, `Item.ofRuns`, `compileEnvelope`.
 - Draw an envelope straight from a pyramid's per-column `Minimum` and `Maximum`, an empty column left as a gap: `compileEnvelopeOfExtents`, `extentColumns`.
+- Draw an envelope of very many columns in a flat float array, three floats per column and an all-NaN triple for a gap, so memory does not grow with an object per column: `compilePackedEnvelope`, `compilePackedEnvelopeOfExtents`, `Shape.packedEnvelope`, `FloatProjection`.
 - Walk a strip's pieces and joins in order, or split it into its runs at its gaps: `Item.fold`, `Item.runs`, `Item.chain`.
 - Mark the samples a line cannot show, and draw a hollow marker, outlined in a colour or a gradient: `compileIsolated`, `compileRing`.
 - Style bars, lines and scatter points: `BarStyle`, `LineStyle`, `ScatterStyle`, `RingStyle`, `SeriesStyle`, with `Dash` and `MarkerShape` for dashes and markers.

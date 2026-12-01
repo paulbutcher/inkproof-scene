@@ -172,9 +172,43 @@ def outlineArea : TestCase := .mk "outline pieces tile the border" <|
     else if ow - 2 * wr > 0 ∧ oh - 2 * wr > 0 then check (area == ow * oh - hole) "wrong border area"
     else check (area == ow * oh) "a border without a hole is not the outer rectangle"
 
+/-- The packed envelope draws the same pixels as the envelope of the same columns, gaps included,
+and NaN has no exact value, as the theorems about packing assume. -/
+def packedEnvelopeMatches : TestCase := .mk "a packed envelope draws what the envelope does" <|
+  forAll 200 (fun g =>
+    let (n, g) := g.below 17
+    g.array n fun g =>
+      let (m, g) := g.below 4
+      let (a, g) := g.below 13
+      let (b, g) := g.below 13
+      (if m == 0 then none else some (a, b), g)) fun cols => do
+    check (Inkproof.Float.Float.toRat (0.0 / 0.0)).isNone "NaN has an exact value"
+    let cols : Array (Option (Nat × Nat)) := cols
+    let rp : Projection Nat Nat := ⟨fun i => (i : Rat) / 2, fun v => (v : Rat) / 2⟩
+    let fp : FloatProjection Nat Nat := ⟨fun i => i.toFloat / 2, fun v => v.toFloat / 2⟩
+    let paint : Paint := ⟨0, Color.mk 255 0 0 255⟩
+    let grid : Grid := ⟨8, 6⟩
+    let bg : Color := ⟨0, 0, 0, 0⟩
+    let a := render (compileEnvelope paint rp cols) grid bg
+    let b := render (compilePackedEnvelope paint fp cols) grid bg
+    check (a.pixels == b.pixels) "different pixels"
+
+/-- A packed envelope of many columns is three floats per column. -/
+def packedEnvelopeSize : TestCase := .mk "a packed envelope holds three floats per column" <|
+  let n := 200000
+  let fp : FloatProjection Nat Nat := ⟨fun i => i.toFloat, fun v => v.toFloat⟩
+  let cmds := compilePackedEnvelope ⟨0, Color.mk 0 0 0 255⟩ fp
+    (Array.ofFn (n := n) fun i => if i.val % 7 == 0 then none else some (i.val, i.val + 1))
+  match cmds[0]? with
+  | some c =>
+    match c.shape with
+    | .packedEnvelope d => check (d.size == 3 * n) "wrong size"
+    | _ => .error "not a packed envelope"
+  | none => .error "no command"
+
 def tests : List TestCase :=
   [reductionKeepsWhatMatters, spikeSurvives, scatterOnePerSample, scatterByRadiusPerValue, dashesStayWithinPattern,
     dashesCoverEveryPeriod, millionPointsCompile, stackedBarsRest,
-    stackedBarsByFraction, outlineArea]
+    stackedBarsByFraction, outlineArea, packedEnvelopeMatches, packedEnvelopeSize]
 
 end InkproofSceneTest.CompileTests

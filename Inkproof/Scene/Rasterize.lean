@@ -39,6 +39,9 @@ def Shape.meetsB : Shape → Window → Bool
   | .envelope items, w =>
     Item.anyB (fun c => spanMeetsB c.x c.x c.lo c.lo c.hi c.hi w)
       (fun a b => spanMeetsB a.x b.x a.lo b.lo a.hi b.hi w) items
+  | .packedEnvelope data, w =>
+    Item.anyB (fun c => spanMeetsB c.x c.x c.lo c.lo c.hi c.hi w)
+      (fun a b => spanMeetsB a.x b.x a.lo b.lo a.hi b.hi w) (packedItems data)
   | .area y0 items, w =>
     Item.anyB (fun a => spanMeetsB a.x a.x y0 y0 a.y a.y w)
       (fun a b => spanMeetsB a.x b.x y0 y0 a.y b.y w) items
@@ -64,6 +67,9 @@ theorem Shape.meetsB_iff (s : Shape) (w : Window) :
   | envelope items =>
     unfold meetsB region
     exact Item.anyB_iff (M := w.Has) (fun c => spanMeetsB_iff ..) (fun a b => spanMeetsB_iff ..) items
+  | packedEnvelope data =>
+    unfold meetsB region
+    exact Item.anyB_iff (M := w.Has) (fun c => spanMeetsB_iff ..) (fun a b => spanMeetsB_iff ..) _
   | area y0 items =>
     unfold meetsB region
     exact Item.anyB_iff (M := w.Has) (fun c => spanMeetsB_iff ..) (fun a b => spanMeetsB_iff ..) items

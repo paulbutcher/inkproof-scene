@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.35.0
+
+- `Shape.packedEnvelope` and `compilePackedEnvelope` hold an envelope as a flat array of floats, three per column, instead of an object per column; `Shape` and `Command` keep their equality and `Repr`.
+
 ## v0.34.0
 
 - `Color.scaleAlpha` multiplies a colour's alpha by a factor, leaving its colour channels unchanged.

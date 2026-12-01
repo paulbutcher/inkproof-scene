@@ -2,6 +2,7 @@
 Copyright (c) 2026 Paul Butcher. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
+import Inkproof.Float.FloatValue
 import Inkproof.Scene.Raster
 import Inkproof.Scene.Shading
 
@@ -119,6 +120,77 @@ structure Column where
   hi : Rat
   deriving DecidableEq, Repr
 
+/-- The items of an envelope over per-column extents, `none` being an absent column: the present
+columns, with one gap in place of each stretch of absent columns after a present one. The flag is
+whether the last item is a gap or there is none yet. -/
+def envelopeItems : Bool → List (Option Column) → List (Item Column)
+  | _, [] => []
+  | _, some c :: rest => .val c :: envelopeItems false rest
+  | true, none :: rest => envelopeItems true rest
+  | false, none :: rest => .gap :: envelopeItems true rest
+
+/-- The compiled form of `envelopeItems`: an accumulator loop. -/
+private def envelopeItemsAux : Bool → List (Item Column) → List (Option Column) → List (Item Column)
+  | _, acc, [] => acc.reverse
+  | _, acc, some c :: rest => envelopeItemsAux false (.val c :: acc) rest
+  | true, acc, none :: rest => envelopeItemsAux true acc rest
+  | false, acc, none :: rest => envelopeItemsAux true (.gap :: acc) rest
+
+private theorem envelopeItemsAux_eq (l : List (Option Column)) :
+    ∀ (b : Bool) (acc : List (Item Column)),
+      envelopeItemsAux b acc l = acc.reverse ++ envelopeItems b l := by
+  induction l with
+  | nil => intro b acc; simp [envelopeItemsAux, envelopeItems]
+  | cons o rest ih =>
+    intro b acc
+    cases o with
+    | some c => simp [envelopeItemsAux, envelopeItems, ih]
+    | none => cases b <;> simp [envelopeItemsAux, envelopeItems, ih]
+
+private def envelopeItemsLoop (b : Bool) (l : List (Option Column)) : List (Item Column) :=
+  envelopeItemsAux b [] l
+
+@[csimp] private theorem envelopeItems_eq_loop : @envelopeItems = @envelopeItemsLoop := by
+  funext b l
+  simp [envelopeItemsLoop, envelopeItemsAux_eq]
+
+/-- The column whose values are the exact values of the floats, or `none` when one of them is not
+finite. -/
+def Column.ofFloats (x lo hi : Float) : Option Column := do
+  pure ⟨← Inkproof.Float.Float.toRat x, ← Inkproof.Float.Float.toRat lo,
+    ← Inkproof.Float.Float.toRat hi⟩
+
+/-- The columns of a flat list of `(x, lo, hi)` triples; a column with a value that is not finite,
+such as the all-NaN triple, is absent. -/
+def packedColumns : List Float → List (Option Column)
+  | x :: lo :: hi :: rest => Column.ofFloats x lo hi :: packedColumns rest
+  | _ => []
+
+/-- The items of a packed envelope: its flat array of `(x, lo, hi)` triples read as columns, each
+absent column ending the strip. -/
+def packedItems (data : FloatArray) : List (Item Column) :=
+  envelopeItems true (packedColumns data.data.toList)
+
+instance : Repr FloatArray := ⟨fun a _ => repr a.data⟩
+
+private theorem float_eq_of_toBits {x y : Float} (h : x.toBits = y.toBits) : x = y := by
+  obtain ⟨⟨a, va⟩⟩ := x
+  obtain ⟨⟨b, vb⟩⟩ := y
+  simp only [Float.toBits] at h
+  cases h
+  rfl
+
+/-- Float arrays are equal when their elements have the same bits. -/
+instance : DecidableEq FloatArray := fun a b =>
+  if h : a.data.toList.map Float.toBits = b.data.toList.map Float.toBits then
+    isTrue (by
+      have := (List.map_inj_right (fun _ _ => float_eq_of_toBits)).mp h
+      obtain ⟨a⟩ := a
+      obtain ⟨b⟩ := b
+      simp only [FloatArray.mk.injEq]
+      exact Array.ext' this)
+  else isFalse fun e => h (by rw [e])
+
 /-- The corners of a rectangle; the model treats either order of each pair alike. -/
 structure Rect where
   x0 : Rat
@@ -141,6 +213,9 @@ inductive Shape where
   | strip (halfWidth : Rat) (items : List (Item Pt))
   /-- The area swept by the segment from `lo` to `hi` as `x` moves between adjacent columns. -/
   | envelope (items : List (Item Column))
+  /-- The same as `envelope` of the columns of `packedColumns data.toList`, held as a flat array of
+  `(x, lo, hi)` triples whose values are the exact values of the floats. -/
+  | packedEnvelope (data : FloatArray)
   /-- The area between the polyline through the values and the horizontal line `y = baseline`. -/
   | area (baseline : Rat) (items : List (Item Pt))
   | rect (box : Rect)
@@ -170,6 +245,9 @@ def Shape.region : Shape → Region
   | .envelope items =>
     Item.chain (fun c => Region.span c.x c.x c.lo c.lo c.hi c.hi)
       (fun a b => Region.span a.x b.x a.lo b.lo a.hi b.hi) items
+  | .packedEnvelope data =>
+    Item.chain (fun c => Region.span c.x c.x c.lo c.lo c.hi c.hi)
+      (fun a b => Region.span a.x b.x a.lo b.lo a.hi b.hi) (packedItems data)
   | .area y0 items =>
     Item.chain (fun a => Region.span a.x a.x y0 y0 a.y a.y)
       (fun a b => Region.span a.x b.x y0 y0 a.y b.y) items

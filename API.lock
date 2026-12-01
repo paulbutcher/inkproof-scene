@@ -61,6 +61,7 @@ structure Inkproof.Scene.Column : Type
 field Inkproof.Scene.Column.hi : Inkproof.Scene.Column → Rat
 field Inkproof.Scene.Column.lo : Inkproof.Scene.Column → Rat
 constructor Inkproof.Scene.Column.mk : Rat → Rat → Rat → Inkproof.Scene.Column
+def Inkproof.Scene.Column.ofFloats : Float → Float → Float → Option Inkproof.Scene.Column
 def Inkproof.Scene.Column.scale : Rat → Inkproof.Scene.Column → Inkproof.Scene.Column
 theorem Inkproof.Scene.Column.scale_eq : ∀ (k : Rat) (c : Inkproof.Scene.Column), Inkproof.Scene.Column.scale k c = { x := k * c.x, lo := k * c.lo, hi := k * c.hi }
 field Inkproof.Scene.Column.x : Inkproof.Scene.Column → Rat
@@ -120,6 +121,10 @@ theorem Inkproof.Scene.DisplayList.scaleSizes_toList : ∀ (k : Rat) (dl : Inkpr
 theorem Inkproof.Scene.DisplayList.scale_covers : ∀ {k : Rat}, 0 < k → ∀ (dl : Inkproof.Scene.DisplayList) (px : Inkproof.Scene.Pixel), (Inkproof.Scene.DisplayList.scale k dl).Covers px ↔ ∃ c, c ∈ dl ∧ ∃ q, c.shape.region q ∧ px.Contains (Inkproof.Scene.Pt.scale k q)
 theorem Inkproof.Scene.DisplayList.scale_size : ∀ (k : Rat) (dl : Inkproof.Scene.DisplayList), Array.size (Inkproof.Scene.DisplayList.scale k dl) = Array.size dl
 theorem Inkproof.Scene.DisplayList.scale_toList : ∀ (k : Rat) (dl : Inkproof.Scene.DisplayList), (Inkproof.Scene.DisplayList.scale k dl).toList = List.map (Inkproof.Scene.Command.scale k) dl.toList
+structure Inkproof.Scene.FloatProjection : Type u → Type v → Type (max u v)
+constructor Inkproof.Scene.FloatProjection.mk : {α : Type u} → {β : Type v} → (α → Float) → (β → Float) → Inkproof.Scene.FloatProjection α β
+field Inkproof.Scene.FloatProjection.x : {α : Type u} → {β : Type v} → Inkproof.Scene.FloatProjection α β → α → Float
+field Inkproof.Scene.FloatProjection.y : {α : Type u} → {β : Type v} → Inkproof.Scene.FloatProjection α β → β → Float
 inductive Inkproof.Scene.GradientAxis : Type
 def Inkproof.Scene.GradientAxis.ofNat : Nat → Inkproof.Scene.GradientAxis
 theorem Inkproof.Scene.GradientAxis.ofNat_ctorIdx : ∀ (x : Inkproof.Scene.GradientAxis), Inkproof.Scene.GradientAxis.ofNat x.ctorIdx = x
@@ -335,6 +340,7 @@ constructor Inkproof.Scene.Shape.envelope : List (Inkproof.Scene.Item Inkproof.S
 constructor Inkproof.Scene.Shape.marker : Inkproof.Scene.MarkerShape → Inkproof.Scene.Pt → Rat → Inkproof.Scene.Shape
 def Inkproof.Scene.Shape.meetsB : Inkproof.Scene.Shape → Inkproof.Scene.Window → Bool
 theorem Inkproof.Scene.Shape.meetsB_iff : ∀ (s : Inkproof.Scene.Shape) (w : Inkproof.Scene.Window), s.meetsB w = Bool.true ↔ s.region.Meets w
+constructor Inkproof.Scene.Shape.packedEnvelope : FloatArray → Inkproof.Scene.Shape
 constructor Inkproof.Scene.Shape.rect : Inkproof.Scene.Rect → Inkproof.Scene.Shape
 def Inkproof.Scene.Shape.region : Inkproof.Scene.Shape → Inkproof.Scene.Region
 def Inkproof.Scene.Shape.scale : Rat → Inkproof.Scene.Shape → Inkproof.Scene.Shape
@@ -528,6 +534,10 @@ def Inkproof.Scene.compileLogAxisMinor : Inkproof.Scene.Side → Inkproof.Scene.
 theorem Inkproof.Scene.compileLogAxisMinor_labels : ∀ (side : Inkproof.Scene.Side) (r : Inkproof.Scene.Rect) (s : Inkproof.Scale.Log Float) (spec : Inkproof.Scene.TickSpec) (measure : String → Float × Float) (st : Inkproof.Scene.AxisStyle) (minor : Inkproof.Scene.MinorGrid Float), (Inkproof.Scene.compileLogAxisMinor side r s spec measure st minor).labels = (Inkproof.Scene.compileLogAxis side r s spec measure st).labels
 theorem Inkproof.Scene.compileLogAxisMinor_line : ∀ (side : Inkproof.Scene.Side) (r : Inkproof.Scene.Rect) (s : Inkproof.Scale.Log Float) (spec : Inkproof.Scene.TickSpec) (measure : String → Float × Float) (st : Inkproof.Scene.AxisStyle) (minor : Inkproof.Scene.MinorGrid Float) {p : Float} {q : Rat}, p ∈ minor.positions → Inkproof.Float.Float.toRat (Inkproof.Scale.Log.map Float.log s p) = Option.some q → (if side.horizontal = Bool.true then r.x0 else r.y0) ≤ q → (q ≤ if side.horizontal = Bool.true then r.x1 else r.y1) → (st.grid.isSome = Bool.true → ¬q ∈ List.filterMap Inkproof.Float.Float.toRat (List.map (Inkproof.Scale.Log.map Float.log s) (Inkproof.Axis.logScaleTicks s spec.target))) → Inkproof.Scene.segment minor.paint minor.halfWidth (side.pt q (side.edge r)) (side.pt q (side.far r)) ∈ (Inkproof.Scene.compileLogAxisMinor side r s spec measure st minor).display
 theorem Inkproof.Scene.compileLogAxis_tick : ∀ (side : Inkproof.Scene.Side) (r : Inkproof.Scene.Rect) (s : Inkproof.Scale.Log Float) (spec : Inkproof.Scene.TickSpec) (measure : String → Float × Float) (st : Inkproof.Scene.AxisStyle) {t : Float} {q : Rat}, t ∈ Inkproof.Axis.logScaleTicks s spec.target → st.showTicks = Bool.true → Inkproof.Float.Float.toRat (Inkproof.Scale.Log.map Float.log s t) = Option.some q → ∃ c, c ∈ (Inkproof.Scene.compileLogAxis side r s spec measure st).display ∧ ∃ a b, c.shape = Inkproof.Scene.Shape.strip st.tickHalfWidth [Inkproof.Scene.Item.val a, Inkproof.Scene.Item.val b] ∧ side.along a = q ∧ side.along b = q
+def Inkproof.Scene.compilePackedEnvelope : {β : Type v} → Inkproof.Scene.Paint → Inkproof.Scene.FloatProjection Nat β → Array (Option (β × β)) → Inkproof.Scene.DisplayList
+def Inkproof.Scene.compilePackedEnvelopeOfExtents : {β : Type v} → [inst : LE β] → [DecidableLE β] → Inkproof.Scene.Paint → Inkproof.Scene.FloatProjection Nat β → Array (Inkproof.Core.Minimum β × Inkproof.Core.Maximum β) → Inkproof.Scene.DisplayList
+theorem Inkproof.Scene.compilePackedEnvelopeOfExtents_eq : ∀ {β : Type v} [inst : LE β] [inst_1 : DecidableLE β] (paint : Inkproof.Scene.Paint) (proj : Inkproof.Scene.FloatProjection Nat β) (cols : Array (Inkproof.Core.Minimum β × Inkproof.Core.Maximum β)), Inkproof.Scene.compilePackedEnvelopeOfExtents paint proj cols = Inkproof.Scene.compilePackedEnvelope paint proj (Inkproof.Scene.extentColumns cols)
+theorem Inkproof.Scene.compilePackedEnvelope_items : ∀ {β : Type v} (paint : Inkproof.Scene.Paint) (fp : Inkproof.Scene.FloatProjection Nat β) (rp : Inkproof.Scene.Projection Nat β), (∀ (i : Nat), Inkproof.Float.Float.toRat (fp.x i) = Option.some (rp.x i)) → (∀ (b : β), Inkproof.Float.Float.toRat (fp.y b) = Option.some (rp.y b)) → Inkproof.Float.Float.toRat (0.0 / 0.0) = Option.none → ∀ (cols : Array (Option (β × β))), ∃ d, Inkproof.Scene.compilePackedEnvelope paint fp cols = #[{ layer := paint.layer, color := paint.color, shape := Inkproof.Scene.Shape.packedEnvelope d }] ∧ Inkproof.Scene.packedItems d = Inkproof.Scene.envelopeItems Bool.true (Inkproof.Scene.envelopeColumns rp cols)
 def Inkproof.Scene.compilePixelAxis : Inkproof.Scene.Side → Inkproof.Scene.Rect → Inkproof.Scene.AxisStyle → (String → Float × Float) → Float → List Float → List String → optParam (List (Option String)) [] → Inkproof.Scene.AxisDrawing
 def Inkproof.Scene.compilePixelAxisMinor : Inkproof.Scene.Side → Inkproof.Scene.Rect → Inkproof.Scene.AxisStyle → (String → Float × Float) → Float → List Float → List String → Inkproof.Scene.MinorGrid Float → optParam (List (Option String)) [] → Inkproof.Scene.AxisDrawing
 theorem Inkproof.Scene.compilePixelAxisMinor_display : ∀ (side : Inkproof.Scene.Side) (r : Inkproof.Scene.Rect) (st : Inkproof.Scene.AxisStyle) (measure : String → Float × Float) (gap : Float) (pixels : List Float) (labels : List String) (minor : Inkproof.Scene.MinorGrid Float) (contexts : List (Option String)), (Inkproof.Scene.compilePixelAxisMinor side r st measure gap pixels labels minor contexts).display = (Inkproof.Scene.minorGridlines side r id st { paint := minor.paint, halfWidth := minor.halfWidth, positions := List.filterMap Inkproof.Float.Float.toRat minor.positions } (List.filterMap Inkproof.Float.Float.toRat pixels)).toArray ++ (Inkproof.Scene.compilePixelAxis side r st measure gap pixels labels contexts).display
@@ -602,6 +612,7 @@ def Inkproof.Scene.instDecidableEqCommand.decEq : (x x_1 : Inkproof.Scene.Comman
 instance Inkproof.Scene.instDecidableEqDash : DecidableEq Inkproof.Scene.Dash
 instance Inkproof.Scene.instDecidableEqDashPattern : DecidableEq Inkproof.Scene.DashPattern
 def Inkproof.Scene.instDecidableEqDashPattern.decEq : (x x_1 : Inkproof.Scene.DashPattern) → Decidable (x = x_1)
+instance Inkproof.Scene.instDecidableEqFloatArray_inkproof : DecidableEq FloatArray
 instance Inkproof.Scene.instDecidableEqGradientAxis : DecidableEq Inkproof.Scene.GradientAxis
 instance Inkproof.Scene.instDecidableEqGrid : DecidableEq Inkproof.Scene.Grid
 def Inkproof.Scene.instDecidableEqGrid.decEq : (x x_1 : Inkproof.Scene.Grid) → Decidable (x = x_1)
@@ -641,6 +652,7 @@ instance Inkproof.Scene.instReprDash : Repr Inkproof.Scene.Dash
 def Inkproof.Scene.instReprDash.repr : Inkproof.Scene.Dash → Nat → Std.Format
 instance Inkproof.Scene.instReprDashPattern : Repr Inkproof.Scene.DashPattern
 def Inkproof.Scene.instReprDashPattern.repr : Inkproof.Scene.DashPattern → Nat → Std.Format
+instance Inkproof.Scene.instReprFloatArray_inkproof : Repr FloatArray
 instance Inkproof.Scene.instReprGradientAxis : Repr Inkproof.Scene.GradientAxis
 def Inkproof.Scene.instReprGradientAxis.repr : Inkproof.Scene.GradientAxis → Nat → Std.Format
 instance Inkproof.Scene.instReprGrid : Repr Inkproof.Scene.Grid
@@ -713,6 +725,12 @@ theorem Inkproof.Scene.minorGridlines_spec : ∀ {α : Type u} (side : Inkproof.
 theorem Inkproof.Scene.mul_self_nonneg' : ∀ (r : Rat), 0 ≤ r * r
 def Inkproof.Scene.overChannel : Nat → Nat → Nat → UInt8 → UInt8 → UInt8
 theorem Inkproof.Scene.overChannel_toNat : ∀ (sa da : Nat) (cs cd : UInt8), (Inkproof.Scene.overChannel sa da (255 * sa + da * (255 - sa)) cs cd).toNat = if 255 * sa + da * (255 - sa) = 0 then 0 else (2 * (cs.toNat * sa * 255 + cd.toNat * da * (255 - sa)) + (255 * sa + da * (255 - sa))) / (2 * (255 * sa + da * (255 - sa)))
+def Inkproof.Scene.packColumns : {β : Type v} → Inkproof.Scene.FloatProjection Nat β → Nat → (Nat → Option (β × β)) → FloatArray
+theorem Inkproof.Scene.packColumns_data : ∀ {β : Type v} (proj : Inkproof.Scene.FloatProjection Nat β) (n : Nat) (get : Nat → Option (β × β)), (Inkproof.Scene.packColumns proj n get).data.toList = List.flatMap (fun j => Inkproof.Scene.packedTriple proj j (get j)) (List.range n)
+def Inkproof.Scene.packedColumns : List Float → List (Option Inkproof.Scene.Column)
+theorem Inkproof.Scene.packedColumns_packColumns : ∀ {β : Type v} (proj : Inkproof.Scene.FloatProjection Nat β) (n : Nat) (get : Nat → Option (β × β)), Inkproof.Float.Float.toRat (0.0 / 0.0) = Option.none → Inkproof.Scene.packedColumns (Inkproof.Scene.packColumns proj n get).data.toList = List.map (fun j => (get j).bind fun x => match x with | (lo, hi) => Inkproof.Scene.Column.ofFloats (proj.x j) (proj.y lo) (proj.y hi)) (List.range n)
+def Inkproof.Scene.packedItems : FloatArray → List (Inkproof.Scene.Item Inkproof.Scene.Column)
+def Inkproof.Scene.packedTriple : {β : Type v} → Inkproof.Scene.FloatProjection Nat β → Nat → Option (β × β) → List Float
 def Inkproof.Scene.paintOver : (Inkproof.Scene.Command → Bool) → Inkproof.Scene.Pixel → Inkproof.Scene.Color → List Inkproof.Scene.Command → Inkproof.Scene.Color
 theorem Inkproof.Scene.paintOver_eq_foldl : ∀ (cov : Inkproof.Scene.Command → Bool) (px : Inkproof.Scene.Pixel) (bg : Inkproof.Scene.Color) (cmds : List Inkproof.Scene.Command), Inkproof.Scene.paintOver cov px bg cmds = List.foldl (fun acc c => (c.colorAt px).over acc) bg (List.filter cov cmds)
 theorem Inkproof.Scene.parallelogram_sub_tris : ∀ (a e f : Inkproof.Scene.Pt) (u v : Rat), 0 ≤ u → u ≤ 1 → 0 ≤ v → v ≤ 1 → have p := { x := a.x + u * e.x + v * f.x, y := a.y + u * e.y + v * f.y }; { a := a, b := { x := a.x + e.x, y := a.y + e.y }, c := { x := a.x + f.x, y := a.y + f.y } }.region p ∨ { a := { x := a.x + e.x + f.x, y := a.y + e.y + f.y }, b := { x := a.x + f.x, y := a.y + f.y }, c := { x := a.x + e.x, y := a.y + e.y } }.region p

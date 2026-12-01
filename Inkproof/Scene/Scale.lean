@@ -29,6 +29,7 @@ def Item.map {α β : Type} (f : α → β) : Item α → Item β
 def Shape.scale (k : Rat) : Shape → Shape
   | .strip hw items => .strip (k * hw) (items.map (Item.map (Pt.scale k)))
   | .envelope items => .envelope (items.map (Item.map (Column.scale k)))
+  | .packedEnvelope data => .envelope ((packedItems data).map (Item.map (Column.scale k)))
   | .area y0 items => .area (k * y0) (items.map (Item.map (Pt.scale k)))
   | .rect b => .rect (b.scale k)
   | .marker m c r => .marker m (c.scale k) (k * r)
@@ -148,6 +149,8 @@ def Shape.view (sx sy : Inkproof.Scale.Linear Rat) : Shape → Shape
   | .strip hw items => .strip hw (items.map (Item.map (Pt.view sx sy)))
   | .envelope items =>
     .envelope (items.map (Item.map fun c => ⟨sx.map c.x, sy.map c.lo, sy.map c.hi⟩))
+  | .packedEnvelope data =>
+    .envelope ((packedItems data).map (Item.map fun c => ⟨sx.map c.x, sy.map c.lo, sy.map c.hi⟩))
   | .area y0 items => .area (sy.map y0) (items.map (Item.map (Pt.view sx sy)))
   | .rect b => .rect ⟨sx.map b.x0, sy.map b.y0, sx.map b.x1, sy.map b.y1⟩
   | .marker m c r => .marker m (c.view sx sy) r
@@ -317,6 +320,11 @@ theorem Shape.scale_region {k : Rat} (hk : 0 < k) (s : Shape) (p : Pt) :
     exact chain_map (Column.scale k) (Pt.unscale k)
       (fun a p => Region.span_scale hk a.x a.x a.lo a.lo a.hi a.hi p)
       (fun a b p => Region.span_scale hk a.x b.x a.lo b.lo a.hi b.hi p) items p
+  | packedEnvelope data =>
+    simp only [Shape.scale, Shape.region]
+    exact chain_map (Column.scale k) (Pt.unscale k)
+      (fun a p => Region.span_scale hk a.x a.x a.lo a.lo a.hi a.hi p)
+      (fun a b p => Region.span_scale hk a.x b.x a.lo b.lo a.hi b.hi p) (packedItems data) p
   | area y0 items =>
     simp only [Shape.scale, Shape.region]
     exact chain_map (Pt.scale k) (Pt.unscale k)

@@ -8,7 +8,7 @@ Anti-aliasing is not in the model. Shaders may shade partial coverage, which is 
 
 ## Display list
 
-A display list is an array of commands, each with a layer, a colour and a shape: line strip, min/max envelope, filled area, rectangle, marker or text. Strips, envelopes and areas are lists of values and explicit gaps; nothing is drawn across a gap. Commands paint in ascending layer, then list order. A thick strip is its polyline thickened by a Euclidean half-width (round joins and caps). Text is modelled by its layout box, since glyph shapes belong to the renderer.
+A display list is an array of commands, each with a layer, a colour and a shape: line strip, min/max envelope, filled area, rectangle, marker or text. Strips, envelopes and areas are lists of values and explicit gaps (an envelope may instead be a flat float array, whose meaning is the envelope of the exact values of its floats); nothing is drawn across a gap. Commands paint in ascending layer, then list order. A thick strip is its polyline thickened by a Euclidean half-width (round joins and caps). Text is modelled by its layout box, since glyph shapes belong to the renderer.
 
 ## Clipping
 
