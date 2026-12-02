@@ -29,7 +29,9 @@ def Item.map {α β : Type} (f : α → β) : Item α → Item β
 def Shape.scale (k : Rat) : Shape → Shape
   | .strip hw items => .strip (k * hw) (items.map (Item.map (Pt.scale k)))
   | .envelope items => .envelope (items.map (Item.map (Column.scale k)))
-  | .packedEnvelope data => .envelope ((packedItems data).map (Item.map (Column.scale k)))
+  | .packedEnvelope data =>
+    if k = 1 then .packedEnvelope data
+    else .envelope ((packedItems data).map (Item.map (Column.scale k)))
   | .area y0 items => .area (k * y0) (items.map (Item.map (Pt.scale k)))
   | .rect b => .rect (b.scale k)
   | .marker m c r => .marker m (c.scale k) (k * r)
@@ -41,6 +43,23 @@ def Command.scale (k : Rat) (c : Command) : Command :=
 
 /-- The display list scaled by `k`, as when drawing at a device pixel ratio. -/
 def DisplayList.scale (k : Rat) (dl : DisplayList) : DisplayList := dl.map (Command.scale k)
+
+/-- At `k = 1` a packed envelope stays packed; for other `k` each float would need a rounding, so it
+becomes the rational envelope. -/
+theorem Shape.scale_packedEnvelope_one (data : FloatArray) :
+    (Shape.packedEnvelope data).scale 1 = .packedEnvelope data := by
+  simp [Shape.scale]
+
+theorem Shape.scale_packedEnvelope_of_ne {k : Rat} (hk : k ≠ 1) (data : FloatArray) :
+    (Shape.packedEnvelope data).scale k =
+      .envelope ((packedItems data).map (Item.map (Column.scale k))) := by
+  simp [Shape.scale, hk]
+
+theorem DisplayList.scale_one_packed (dl : DisplayList) (i : Nat) (h : i < dl.size)
+    (data : FloatArray) (hi : dl[i].shape = .packedEnvelope data) :
+    (dl.scale 1)[i]'(by simpa [DisplayList.scale] using h) =
+      ⟨dl[i].layer, dl[i].color.scale 1, .packedEnvelope data⟩ := by
+  simp [DisplayList.scale, Command.scale, hi, Shape.scale]
 
 theorem Pt.scale_x (k : Rat) (p : Pt) : (p.scale k).x = k * p.x := rfl
 
@@ -321,7 +340,11 @@ theorem Shape.scale_region {k : Rat} (hk : 0 < k) (s : Shape) (p : Pt) :
       (fun a p => Region.span_scale hk a.x a.x a.lo a.lo a.hi a.hi p)
       (fun a b p => Region.span_scale hk a.x b.x a.lo b.lo a.hi b.hi p) items p
   | packedEnvelope data =>
-    simp only [Shape.scale, Shape.region]
+    by_cases hk1 : k = 1
+    · subst hk1
+      have h : (Pt.unscale 1 p) = p := by cases p; simp only [Pt.unscale]; congr <;> grind
+      simp only [Shape.scale, ite_true, h]
+    simp only [Shape.scale, hk1, ite_false, Shape.region]
     exact chain_map (Column.scale k) (Pt.unscale k)
       (fun a p => Region.span_scale hk a.x a.x a.lo a.lo a.hi a.hi p)
       (fun a b p => Region.span_scale hk a.x b.x a.lo b.lo a.hi b.hi p) (packedItems data) p

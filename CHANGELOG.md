@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.36.0
+
+- `Shape.scale` keeps a packed envelope packed at factor 1, so scaling by a device pixel ratio of 1 no longer unpacks it into rationals.
+
 ## v0.35.0
 
 - `Shape.packedEnvelope` and `compilePackedEnvelope` hold an envelope as a flat array of floats, three per column, instead of an object per column; `Shape` and `Command` keep their equality and `Repr`.

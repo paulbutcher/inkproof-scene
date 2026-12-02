@@ -19,7 +19,7 @@ The display list for Inkproof charts, the compilers that produce it, and a refer
 - Thin dense line data without changing its look: `reducePoints`, `reduceRun`, `groupByKey`.
 - Clip a display list to a rectangle: `DisplayList.clip`, `Command.clip`, `Shape.clip`, `Rect.meet`.
 - Draw a rectangle's border of a given width, inside its edge or centred on it, as rectangles that do not overlap (one filled rectangle when the border leaves no hole): `DisplayList.outline`, `Rect.outline`, `OutlinePlacement`.
-- Scale a display list by a factor, e.g. to draw at a device pixel ratio: `DisplayList.scale`, `Command.scale`, `Shape.scale`, `Shading.scale`.
+- Scale a display list by a factor, e.g. to draw at a device pixel ratio: `DisplayList.scale` (a packed envelope stays packed at factor 1), `Command.scale`, `Shape.scale`, `Shading.scale`.
 - Scale only the pixel sizes (strip half widths, marker radii) of a display list in data coordinates: `DisplayList.scaleSizes`, `Command.scaleSizes`, `Shape.scaleSizes`; `Shape.view` draws a shape under two linear scales.
 - Find which commands paint a pixel, and in what order: `DisplayList.paintOrder`, `DisplayList.Covers`, `Command.Covers`, `winner`.
 - State exactly which pixels a shape covers (the raster model a GPU renderer must match): `Shape.region`, `Region`, `Region.Covers`, `Pixel`, `Window`, `Grid`.
