@@ -16,7 +16,7 @@ A display list is an array of commands, each with a layer, a colour and a shape:
 
 ## Scaling
 
-`DisplayList.scale k` multiplies every coordinate, half width, radius, box and gradient stop position by `k`. `Shape.scale_region` proves that for `0 < k` the scaled region contains `p` exactly when the original contains `p / k`, and `DisplayList.scale_covers` that a pixel is covered by the scaled list exactly when some point of the original, scaled, lies in it. Dashes are already strips in a display list, so there are none to scale. A gradient's colour is evaluated at pixel centres, which do not map to pixel centres, so only its stops scale (`evalStops_scale`).
+`DisplayList.scale k` multiplies every coordinate, half width, radius, box and gradient stop position by `k`. `Shape.scale_region` proves that for `0 < k` the scaled region contains `p` exactly when the original contains `p / k`, and `DisplayList.scale_covers` that a pixel is covered by the scaled list exactly when some point of the original, scaled, lies in it. Dashes are already strips in a display list, so there are none to scale. A gradient's colour is evaluated at pixel centres, which do not map to pixel centres, so only its stops scale (`evalStops_scale`). A packed envelope scales to a `scaledPackedEnvelope` that carries the factor, so its floats are never rounded and it stays flat (`Shape.scale_packedEnvelope`).
 
 `DisplayList.scaleSizes k` is for a list in data coordinates that a view maps to pixels: it multiplies only the half widths and radii, which are already in pixels, and leaves coordinates, baselines, boxes and stops alone. `Shape.view_scaleSizes` proves that scaling the sizes then viewing under two linear scales is viewing then scaling the sizes.
 

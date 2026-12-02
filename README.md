@@ -8,7 +8,7 @@ The display list for Inkproof charts, the compilers that produce it, and a refer
 - Compile chart data into display-list commands through a projection from data to plane coordinates: `Projection`, `compileLine`, `compileArea`, `compileBars`, `compileScatter`, `compileScatterBy` (radius from the value), `compileIsolated`, `compileHeatmap`, `compileEnvelope`.
 - Draw a line, area or envelope with gaps where data is missing, so no stroke bridges an absent value: `Item`, `runsOf`, `Item.ofRuns`, `compileEnvelope`.
 - Draw an envelope straight from a pyramid's per-column `Minimum` and `Maximum`, an empty column left as a gap: `compileEnvelopeOfExtents`, `extentColumns`.
-- Draw an envelope of very many columns in a flat float array, three floats per column and an all-NaN triple for a gap, so memory does not grow with an object per column: `compilePackedEnvelope`, `compilePackedEnvelopeOfExtents`, `Shape.packedEnvelope`, `FloatProjection`.
+- Draw an envelope of very many columns in a flat float array, three floats per column and an all-NaN triple for a gap, so memory does not grow with an object per column: `compilePackedEnvelope`, `compilePackedEnvelopeOfExtents`, `Shape.packedEnvelope`, `Shape.scaledPackedEnvelope`, `FloatProjection`.
 - Walk a strip's pieces and joins in order, or split it into its runs at its gaps: `Item.fold`, `Item.runs`, `Item.chain`.
 - Mark the samples a line cannot show, and draw a hollow marker, outlined in a colour or a gradient: `compileIsolated`, `compileRing`.
 - Style bars, lines and scatter points: `BarStyle`, `LineStyle`, `ScatterStyle`, `RingStyle`, `SeriesStyle`, with `Dash` and `MarkerShape` for dashes and markers.
@@ -19,7 +19,7 @@ The display list for Inkproof charts, the compilers that produce it, and a refer
 - Thin dense line data without changing its look: `reducePoints`, `reduceRun`, `groupByKey`.
 - Clip a display list to a rectangle: `DisplayList.clip`, `Command.clip`, `Shape.clip`, `Rect.meet`.
 - Draw a rectangle's border of a given width, inside its edge or centred on it, as rectangles that do not overlap (one filled rectangle when the border leaves no hole): `DisplayList.outline`, `Rect.outline`, `OutlinePlacement`.
-- Scale a display list by a factor, e.g. to draw at a device pixel ratio: `DisplayList.scale` (a packed envelope stays packed at factor 1), `Command.scale`, `Shape.scale`, `Shading.scale`.
+- Scale a display list by a factor, e.g. to draw at a device pixel ratio: `DisplayList.scale` (a packed envelope stays packed at any factor, as `Shape.scaledPackedEnvelope`), `Command.scale`, `Shape.scale`, `Shading.scale`.
 - Scale only the pixel sizes (strip half widths, marker radii) of a display list in data coordinates: `DisplayList.scaleSizes`, `Command.scaleSizes`, `Shape.scaleSizes`; `Shape.view` draws a shape under two linear scales.
 - Find which commands paint a pixel, and in what order: `DisplayList.paintOrder`, `DisplayList.Covers`, `Command.Covers`, `winner`.
 - State exactly which pixels a shape covers (the raster model a GPU renderer must match): `Shape.region`, `Region`, `Region.Covers`, `Pixel`, `Window`, `Grid`.

@@ -17,6 +17,10 @@ inductive Item (α : Type) where
 
 /-- The region of a strip: each value occupies `single a`, and each pair of adjacent values with no
 gap between them also occupies `join a b`. -/
+def Item.map {α β : Type} (f : α → β) : Item α → Item β
+  | .val a => .val (f a)
+  | .gap => .gap
+
 def Item.chain {α : Type} (single : α → Region) (join : α → α → Region) : List (Item α) → Region
   | [] => fun _ => False
   | .gap :: rest => chain single join rest
@@ -120,6 +124,8 @@ structure Column where
   hi : Rat
   deriving DecidableEq, Repr
 
+def Column.scale (k : Rat) (c : Column) : Column := ⟨k * c.x, k * c.lo, k * c.hi⟩
+
 /-- The items of an envelope over per-column extents, `none` being an absent column: the present
 columns, with one gap in place of each stretch of absent columns after a present one. The flag is
 whether the last item is a gap or there is none yet. -/
@@ -185,6 +191,10 @@ absent column ending the strip. -/
 def packedItems (data : FloatArray) : List (Item Column) :=
   envelopeItems true (packedColumns data.data.toList)
 
+/-- The items of a packed envelope with every column scaled by `k`. -/
+def scaledPackedItems (k : Rat) (data : FloatArray) : List (Item Column) :=
+  (packedItems data).map (Item.map (Column.scale k))
+
 theorem packedItems_eq (data : FloatArray) :
     packedItems data = envelopeItems true (packedColumns data.data.toList) := rfl
 
@@ -233,6 +243,8 @@ inductive Shape where
   /-- The same as `envelope` of the columns of `packedColumns data.toList`, held as a flat array of
   `(x, lo, hi)` triples whose values are the exact values of the floats. -/
   | packedEnvelope (data : FloatArray)
+  /-- The same as `envelope` of the columns of `packedColumns data.toList`, each scaled by `k`. -/
+  | scaledPackedEnvelope (k : Rat) (data : FloatArray)
   /-- The area between the polyline through the values and the horizontal line `y = baseline`. -/
   | area (baseline : Rat) (items : List (Item Pt))
   | rect (box : Rect)
@@ -265,6 +277,9 @@ def Shape.region : Shape → Region
   | .packedEnvelope data =>
     Item.chain (fun c => Region.span c.x c.x c.lo c.lo c.hi c.hi)
       (fun a b => Region.span a.x b.x a.lo b.lo a.hi b.hi) (packedItems data)
+  | .scaledPackedEnvelope k data =>
+    Item.chain (fun c => Region.span c.x c.x c.lo c.lo c.hi c.hi)
+      (fun a b => Region.span a.x b.x a.lo b.lo a.hi b.hi) (scaledPackedItems k data)
   | .area y0 items =>
     Item.chain (fun a => Region.span a.x a.x y0 y0 a.y a.y)
       (fun a b => Region.span a.x b.x y0 y0 a.y b.y) items

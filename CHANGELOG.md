@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.37.0
+
+- `Shape.scale` keeps a packed envelope packed at every factor, as the new `Shape.scaledPackedEnvelope`, instead of unpacking it into rationals.
+
 ## v0.36.0
 
 - `Shape.scale` keeps a packed envelope packed at factor 1, so scaling by a device pixel ratio of 1 no longer unpacks it into rationals.

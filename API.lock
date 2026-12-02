@@ -359,12 +359,15 @@ theorem Inkproof.Scene.Shape.scale_clipped : ∀ (k : Rat) (b : Inkproof.Scene.R
 theorem Inkproof.Scene.Shape.scale_covers : ∀ {k : Rat}, 0 < k → ∀ (s : Inkproof.Scene.Shape) (px : Inkproof.Scene.Pixel), (Inkproof.Scene.Shape.scale k s).region.Covers px ↔ ∃ q, s.region q ∧ px.Contains (Inkproof.Scene.Pt.scale k q)
 theorem Inkproof.Scene.Shape.scale_envelope : ∀ (k : Rat) (items : List (Inkproof.Scene.Item Inkproof.Scene.Column)), Inkproof.Scene.Shape.scale k (Inkproof.Scene.Shape.envelope items) = Inkproof.Scene.Shape.envelope (List.map (Inkproof.Scene.Item.map (Inkproof.Scene.Column.scale k)) items)
 theorem Inkproof.Scene.Shape.scale_marker : ∀ (k : Rat) (m : Inkproof.Scene.MarkerShape) (c : Inkproof.Scene.Pt) (r : Rat), Inkproof.Scene.Shape.scale k (Inkproof.Scene.Shape.marker m c r) = Inkproof.Scene.Shape.marker m (Inkproof.Scene.Pt.scale k c) (k * r)
-theorem Inkproof.Scene.Shape.scale_packedEnvelope_of_ne : ∀ {k : Rat}, k ≠ 1 → ∀ (data : FloatArray), Inkproof.Scene.Shape.scale k (Inkproof.Scene.Shape.packedEnvelope data) = Inkproof.Scene.Shape.envelope (List.map (Inkproof.Scene.Item.map (Inkproof.Scene.Column.scale k)) (Inkproof.Scene.packedItems data))
+theorem Inkproof.Scene.Shape.scale_packedEnvelope : ∀ (k : Rat) (data : FloatArray), Inkproof.Scene.Shape.scale k (Inkproof.Scene.Shape.packedEnvelope data) = if k = 1 then Inkproof.Scene.Shape.packedEnvelope data else Inkproof.Scene.Shape.scaledPackedEnvelope k data
+theorem Inkproof.Scene.Shape.scale_packedEnvelope_of_ne : ∀ {k : Rat}, k ≠ 1 → ∀ (data : FloatArray), Inkproof.Scene.Shape.scale k (Inkproof.Scene.Shape.packedEnvelope data) = Inkproof.Scene.Shape.scaledPackedEnvelope k data
 theorem Inkproof.Scene.Shape.scale_packedEnvelope_one : ∀ (data : FloatArray), Inkproof.Scene.Shape.scale 1 (Inkproof.Scene.Shape.packedEnvelope data) = Inkproof.Scene.Shape.packedEnvelope data
 theorem Inkproof.Scene.Shape.scale_rect : ∀ (k : Rat) (b : Inkproof.Scene.Rect), Inkproof.Scene.Shape.scale k (Inkproof.Scene.Shape.rect b) = Inkproof.Scene.Shape.rect (Inkproof.Scene.Rect.scale k b)
 theorem Inkproof.Scene.Shape.scale_region : ∀ {k : Rat}, 0 < k → ∀ (s : Inkproof.Scene.Shape) (p : Inkproof.Scene.Pt), (Inkproof.Scene.Shape.scale k s).region p ↔ s.region (Inkproof.Scene.Pt.unscale k p)
+theorem Inkproof.Scene.Shape.scale_scaledPackedEnvelope : ∀ (k j : Rat) (data : FloatArray), Inkproof.Scene.Shape.scale k (Inkproof.Scene.Shape.scaledPackedEnvelope j data) = if k * j = 1 then Inkproof.Scene.Shape.packedEnvelope data else Inkproof.Scene.Shape.scaledPackedEnvelope (k * j) data
 theorem Inkproof.Scene.Shape.scale_strip : ∀ (k hw : Rat) (items : List (Inkproof.Scene.Item Inkproof.Scene.Pt)), Inkproof.Scene.Shape.scale k (Inkproof.Scene.Shape.strip hw items) = Inkproof.Scene.Shape.strip (k * hw) (List.map (Inkproof.Scene.Item.map (Inkproof.Scene.Pt.scale k)) items)
 theorem Inkproof.Scene.Shape.scale_text : ∀ (k : Rat) (b : Inkproof.Scene.Rect) (s : String), Inkproof.Scene.Shape.scale k (Inkproof.Scene.Shape.text b s) = Inkproof.Scene.Shape.text (Inkproof.Scene.Rect.scale k b) s
+constructor Inkproof.Scene.Shape.scaledPackedEnvelope : Rat → FloatArray → Inkproof.Scene.Shape
 constructor Inkproof.Scene.Shape.strip : Rat → List (Inkproof.Scene.Item Inkproof.Scene.Pt) → Inkproof.Scene.Shape
 theorem Inkproof.Scene.Shape.strip_region_of_val : ∀ {hw : Rat} {items : List (Inkproof.Scene.Item Inkproof.Scene.Pt)} {a : Inkproof.Scene.Pt}, Inkproof.Scene.Item.val a ∈ items → (Inkproof.Scene.Shape.strip hw items).region a
 constructor Inkproof.Scene.Shape.text : Inkproof.Scene.Rect → String → Inkproof.Scene.Shape
@@ -778,6 +781,7 @@ theorem Inkproof.Scene.render_spike : ∀ {dl : Inkproof.Scene.DisplayList} {bg 
 def Inkproof.Scene.runsOf : List (Option Inkproof.Scene.Pt) → List (List Inkproof.Scene.Pt)
 theorem Inkproof.Scene.runsOf_flatten : ∀ (l : List (Option Inkproof.Scene.Pt)), (Inkproof.Scene.runsOf l).flatten = List.filterMap id l
 theorem Inkproof.Scene.scale_unscale : ∀ {k : Rat}, 0 < k → ∀ (p : Inkproof.Scene.Pt), Inkproof.Scene.Pt.scale k (Inkproof.Scene.Pt.unscale k p) = p
+def Inkproof.Scene.scaledPackedItems : Rat → FloatArray → List (Inkproof.Scene.Item Inkproof.Scene.Column)
 def Inkproof.Scene.segDiscB : Inkproof.Scene.Pt → Inkproof.Scene.Pt → Inkproof.Scene.Pt → Rat → Bool
 theorem Inkproof.Scene.segDiscB_iff : ∀ (a b c : Inkproof.Scene.Pt) (r : Rat), Inkproof.Scene.segDiscB a b c r = Bool.true ↔ ∃ q, Inkproof.Scene.Region.seg a b q ∧ Inkproof.Scene.Region.disc c r q
 def Inkproof.Scene.segLength : Inkproof.Scene.Pt → Inkproof.Scene.Pt → Rat
