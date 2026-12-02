@@ -15,12 +15,12 @@ inductive Item (α : Type) where
   | gap
   deriving DecidableEq, Repr
 
-/-- The region of a strip: each value occupies `single a`, and each pair of adjacent values with no
-gap between them also occupies `join a b`. -/
 def Item.map {α β : Type} (f : α → β) : Item α → Item β
   | .val a => .val (f a)
   | .gap => .gap
 
+/-- The region of a strip: each value occupies `single a`, and each pair of adjacent values with no
+gap between them also occupies `join a b`. -/
 def Item.chain {α : Type} (single : α → Region) (join : α → α → Region) : List (Item α) → Region
   | [] => fun _ => False
   | .gap :: rest => chain single join rest
