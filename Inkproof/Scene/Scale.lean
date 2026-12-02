@@ -194,6 +194,17 @@ theorem Shape.view_envelope (sx sy : Inkproof.Scale.Linear Rat) (items : List (I
     (Shape.envelope items).view sx sy =
       .envelope (items.map (Item.map fun c => ⟨sx.map c.x, sy.map c.lo, sy.map c.hi⟩)) := rfl
 
+theorem Shape.view_packedEnvelope (sx sy : Inkproof.Scale.Linear Rat) (data : FloatArray) :
+    (Shape.packedEnvelope data).view sx sy =
+      .envelope ((packedItems data).map
+        (Item.map fun c => ⟨sx.map c.x, sy.map c.lo, sy.map c.hi⟩)) := rfl
+
+theorem Shape.view_scaledPackedEnvelope (sx sy : Inkproof.Scale.Linear Rat) (k : Rat)
+    (data : FloatArray) :
+    (Shape.scaledPackedEnvelope k data).view sx sy =
+      .envelope ((scaledPackedItems k data).map
+        (Item.map fun c => ⟨sx.map c.x, sy.map c.lo, sy.map c.hi⟩)) := rfl
+
 theorem Shape.view_area (sx sy : Inkproof.Scale.Linear Rat) (y0 : Rat) (items : List (Item Pt)) :
     (Shape.area y0 items).view sx sy = .area (sy.map y0) (items.map (Item.map (Pt.view sx sy))) := rfl
 

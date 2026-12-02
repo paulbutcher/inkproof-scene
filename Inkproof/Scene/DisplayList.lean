@@ -195,6 +195,10 @@ def packedItems (data : FloatArray) : List (Item Column) :=
 def scaledPackedItems (k : Rat) (data : FloatArray) : List (Item Column) :=
   (packedItems data).map (Item.map (Column.scale k))
 
+theorem scaledPackedItems_eq (k : Rat) (data : FloatArray) :
+    scaledPackedItems k data =
+      (envelopeItems true (packedColumns data.data.toList)).map (Item.map (Column.scale k)) := rfl
+
 theorem packedItems_eq (data : FloatArray) :
     packedItems data = envelopeItems true (packedColumns data.data.toList) := rfl
 
